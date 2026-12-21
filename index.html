@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Dashboard | Smart Farmer พื้นที่ปศุสัตว์เขต 5</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Interactive Charts & Diagrams -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- PapaParse for Robust CSV Parsing (Supports Thai UTF-8) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Google Fonts: Kanit & Sarabun for clean Thai typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f4f7fe;
+        }
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Kanit', sans-serif;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+
+    <!-- Mobile Top Navbar -->
+    <div class="lg:hidden flex items-center justify-between bg-gradient-to-r from-indigo-700 via-purple-700 to-fuchsia-600 text-white px-4 py-3 sticky top-0 z-40 shadow-md">
+        <div class="flex items-center space-x-2">
+            <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+            <span class="font-heading font-semibold text-lg">Smart Farmer เขต 5</span>
+        </div>
+        <button id="mobileMenuBtn" class="p-2 rounded-lg bg-white/20 hover:bg-white/30 transition">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        </button>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="flex min-h-screen relative">
+
+        <!-- Sidebar Overlay for Mobile -->
+        <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+        <!-- Left Sidebar Menu (Filters) -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 h-screen w-80 bg-white border-r border-slate-200/80 shadow-xl lg:shadow-sm z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col">
+            <!-- Sidebar Header -->
+            <div class="p-5 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 text-white">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-white/20 rounded-xl backdrop-blur-sm">
+                            <i data-lucide="sprout" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-heading font-bold text-lg leading-tight">Smart Farmer</h1>
+                            <p class="text-xs text-indigo-100">สำนักงานปศุสัตว์เขต 5</p>
+                        </div>
+                    </div>
+                    <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg bg-white/20 hover:bg-white/30">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- CSV Upload Action -->
+            <div class="px-5 pt-4 pb-2 border-b border-slate-100 space-y-2">
+                <button id="syncGoogleSheetBtn" class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium text-sm cursor-pointer shadow-sm hover:shadow transition">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>ซิงก์จาก Google Sheet</span>
+                </button>
+                <label class="flex items-center justify-center gap-2 w-full py-2 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-medium text-xs cursor-pointer shadow-sm hover:shadow transition">
+                    <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                    <span>หรือนำเข้าไฟล์ CSV ด้วยตนเอง</span>
+                    <input type="file" id="csvFileInput" accept=".csv" class="hidden">
+                </label>
+                <p id="dataSourceBadge" class="text-[11px] text-center text-slate-500 mt-1">
+                    กำลังเชื่อมต่อ: <span class="font-semibold text-indigo-600">Google Sheet...</span>
+                </p>
+            </div>
+
+            <!-- Filter Controls -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="filter" class="w-3.5 h-3.5"></i> ตัวกรองข้อมูล (Filters)
+                    </span>
+                    <button id="resetFiltersBtn" class="text-xs font-medium text-rose-500 hover:text-rose-700 hover:underline flex items-center gap-1 transition">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i> ล้างทั้งหมด
+                    </button>
+                </div>
+
+                <!-- 1. Filter จังหวัด -->
+                <div class="space-y-1.5">
+                    <label for="filterProvince" class="block text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span> จังหวัด
+                    </label>
+                    <select id="filterProvince" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                        <option value="ALL">ทั้งหมด (ทุกจังหวัด)</option>
+                    </select>
+                </div>
+
+                <!-- 2. Filter รายละเอียดกิจกรรมชนิดสัตว์ -->
+                <div class="space-y-1.5">
+                    <label for="filterAnimal" class="block text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> รายละเอียดกิจกรรมชนิดสัตว์
+                    </label>
+                    <select id="filterAnimal" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-200 outline-none transition">
+                        <option value="ALL">ทั้งหมด (ทุกชนิดสัตว์)</option>
+                    </select>
+                </div>
+
+                <!-- 3. Filter ประเภท Smart Farmer -->
+                <div class="space-y-1.5">
+                    <label for="filterType" class="block text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span> ประเภท Smart Farmer
+                    </label>
+                    <select id="filterType" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200 outline-none transition">
+                        <option value="ALL">ทั้งหมด (ทุกประเภท)</option>
+                    </select>
+                </div>
+
+                <!-- 4. Filter การประเมิน -->
+                <div class="space-y-1.5">
+                    <label for="filterEvaluation" class="block text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-pink-500"></span> การประเมิน
+                    </label>
+                    <select id="filterEvaluation" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 focus:border-pink-500 focus:bg-white focus:ring-2 focus:ring-pink-200 outline-none transition">
+                        <option value="ALL">ทั้งหมด (ทุกผลการประเมิน)</option>
+                    </select>
+                </div>
+
+                <!-- 5. Filter ปี -->
+                <div class="space-y-1.5">
+                    <label for="filterYear" class="block text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-500"></span> ปี
+                    </label>
+                    <select id="filterYear" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-200 outline-none transition">
+                        <option value="ALL">ทั้งหมด (ทุกปี)</option>
+                    </select>
+                </div>
+
+                <!-- Search Box inside Sidebar -->
+                <div class="pt-3 border-t border-slate-100 space-y-1.5">
+                    <label for="searchInput" class="block text-sm font-semibold text-slate-700">ค้นหาด่วน</label>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                        <input type="text" id="searchInput" placeholder="ชื่อ, อำเภอ, กิจกรรม..." class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between">
+                <span>แสดงข้อมูล: <strong id="sidebarRowCount" class="text-indigo-600">0</strong> รายการ</span>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium">เขต 5</span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-full overflow-x-hidden">
+
+            <!-- Header Banner -->
+            <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <h2 class="font-heading text-2xl sm:text-3xl font-bold text-slate-800">
+                        แดชบอร์ดสรุปข้อมูล <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-pink-600">Smart Farmer เขต 5</span>
+                    </h2>
+                    <p class="text-slate-500 text-sm mt-1">ภาพรวมเกษตรกร กิจกรรมปศุสัตว์ ประเภท Smart Farmer และผลการประเมินรายจังหวัด</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="exportCsvBtn" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4 text-indigo-600"></i>
+                        <span>ส่งออก CSV ที่กรอง</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 mb-6">
+                <!-- KPI 1: Total Farmers -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-indigo-50 opacity-80"></div>
+                    <div class="relative flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">เกษตรกรทั้งหมด</p>
+                            <h3 id="kpiTotal" class="font-heading text-3xl font-bold text-slate-800 mt-1">0</h3>
+                            <p class="text-xs text-indigo-600 mt-1 font-medium">รายการที่ผ่านตัวกรอง</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm">
+                            <i data-lucide="users" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Provinces -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-emerald-50 opacity-80"></div>
+                    <div class="relative flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">ครอบคลุมจังหวัด</p>
+                            <h3 id="kpiProvinces" class="font-heading text-3xl font-bold text-slate-800 mt-1">0</h3>
+                            <p class="text-xs text-emerald-600 mt-1 font-medium">ในพื้นที่ปศุสัตว์เขต 5</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+                            <i data-lucide="map-pin" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Pass Rate -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-pink-50 opacity-80"></div>
+                    <div class="relative flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500">อัตราผ่านการประเมิน</p>
+                            <h3 id="kpiPassRate" class="font-heading text-3xl font-bold text-slate-800 mt-1">0%</h3>
+                            <p id="kpiPassCount" class="text-xs text-pink-600 mt-1 font-medium">ผ่าน 0 ราย</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 text-white shadow-sm">
+                            <i data-lucide="award" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Top Animal Activity -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-amber-50 opacity-80"></div>
+                    <div class="relative flex items-start justify-between">
+                        <div class="min-w-0 pr-2">
+                            <p class="text-sm font-medium text-slate-500">ชนิดสัตว์ยอดนิยม</p>
+                            <h3 id="kpiTopAnimal" class="font-heading text-2xl font-bold text-slate-800 mt-1 truncate">-</h3>
+                            <p id="kpiTopAnimalCount" class="text-xs text-amber-600 mt-1 font-medium">จำนวน 0 ราย</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm shrink-0">
+                            <i data-lucide="sparkles" class="w-6 h-6"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row 1 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+                <!-- Bar Chart: By Province -->
+                <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-heading font-semibold text-lg text-slate-800">จำนวน Smart Farmer แยกตามจังหวัด</h3>
+                            <p class="text-xs text-slate-500">เปรียบเทียบจำนวนเกษตรกรในแต่ละจังหวัด</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-medium">Bar Chart</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="provinceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Doughnut Chart: Smart Farmer Type -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-heading font-semibold text-lg text-slate-800">สัดส่วนประเภท Smart Farmer</h3>
+                            <p class="text-xs text-slate-500">การจำแนกกลุ่มเกษตรกร</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 text-xs font-medium">Doughnut</span>
+                    </div>
+                    <div class="relative h-72 w-full flex items-center justify-center">
+                        <canvas id="typeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row 2 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+                <!-- Horizontal Bar Chart: Animal Activity -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-heading font-semibold text-lg text-slate-800">กิจกรรมชนิดสัตว์</h3>
+                            <p class="text-xs text-slate-500">จำนวนแยกตามรายละเอียดชนิดสัตว์</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium">Horizontal</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="animalChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Polar Area Chart: Evaluation Status -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-heading font-semibold text-lg text-slate-800">ไดอะแกรมผลการประเมิน</h3>
+                            <p class="text-xs text-slate-500">สัดส่วนสถานะการประเมิน</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-pink-50 text-pink-600 text-xs font-medium">Polar Area</span>
+                    </div>
+                    <div class="relative h-72 w-full flex items-center justify-center">
+                        <canvas id="evaluationChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Line/Area Chart: Yearly Trend -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-heading font-semibold text-lg text-slate-800">แนวโน้มรายปี</h3>
+                            <p class="text-xs text-slate-500">จำนวนการขึ้นทะเบียนแต่ละปี</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-600 text-xs font-medium">Area Chart</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="yearChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Data Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-8">
+                <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-heading font-semibold text-lg text-slate-800">ตารางข้อมูล Smart Farmer พื้นที่ปศุสัตว์เขต 5</h3>
+                        <p class="text-xs text-slate-500">แสดงรายละเอียดทั้งหมดตามเงื่อนไขที่เลือกจากเมนูด้านซ้าย</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                        <span>แสดงหน้าละ</span>
+                        <select id="pageSizeSelect" class="rounded-lg border border-slate-200 px-2 py-1 bg-slate-50 focus:outline-none">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                        <span>รายการ</span>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3.5 px-4 font-semibold">#</th>
+                                <th class="py-3.5 px-4 font-semibold">จังหวัด</th>
+                                <th class="py-3.5 px-4 font-semibold">อำเภอ</th>
+                                <th class="py-3.5 px-4 font-semibold">ชื่อ-สกุล เกษตรกร</th>
+                                <th class="py-3.5 px-4 font-semibold">รายละเอียดกิจกรรมชนิดสัตว์</th>
+                                <th class="py-3.5 px-4 font-semibold">ประเภท Smart Farmer</th>
+                                <th class="py-3.5 px-4 font-semibold">การประเมิน</th>
+                                <th class="py-3.5 px-4 font-semibold text-center">ปี</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100 text-sm text-slate-700">
+                            <!-- Rows injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Controls -->
+                <div class="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50">
+                    <p id="paginationInfo" class="text-xs text-slate-500">แสดง 0 ถึง 0 จาก 0 รายการ</p>
+                    <div class="flex items-center gap-1.5">
+                        <button id="prevPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">ก่อนหน้า</button>
+                        <span id="pageIndicator" class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-lg">1 / 1</span>
+                        <button id="nextPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">ถัดไป</button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Color Palette (Vibrant & Modern)
+        const PALETTE = [
+            '#6366f1', // Indigo
+            '#10b981', // Emerald
+            '#f59e0b', // Amber
+            '#ec4899', // Pink
+            '#06b6d4', // Cyan
+            '#8b5cf6', // Violet
+            '#f97316', // Orange
+            '#14b8a6', // Teal
+            '#ef4444', // Red
+            '#3b82f6'  // Blue
+        ];
+
+        // Generate Realistic Demo Dataset for Livestock Region 5 (8 Northern Provinces)
+        function generateDemoData() {
+            const provinces = {
+                'เชียงใหม่': ['เมืองเชียงใหม่', 'สันทราย', 'แม่ริม', 'สารภี', 'ฝาง', 'จอมทอง'],
+                'เชียงราย': ['เมืองเชียงราย', 'พาน', 'แม่สาย', 'เชียงของ', 'แม่ลาว'],
+                'ลำพูน': ['เมืองลำพูน', 'ป่าซาง', 'บ้านโฮ่ง', 'แม่ทา'],
+                'ลำปาง': ['เมืองลำปาง', 'เกาะคา', 'ห้างฉัตร', 'งาว', 'เถิน'],
+                'แพร่': ['เมืองแพร่', 'ร้องกวาง', 'สูงเม่น', 'เด่นชัย'],
+                'น่าน': ['เมืองน่าน', 'ปัว', 'เวียงสา', 'ท่าวังผา'],
+                'พะเยา': ['เมืองพะเยา', 'ดอกคำใต้', 'เชียงคำ', 'แม่ใจ'],
+                'แม่ฮ่องสอน': ['เมืองแม่ฮ่องสอน', 'ปาย', 'แม่สะเรียง', 'ขุนยวม']
+            };
+            const animals = ['โคเนื้อ', 'โคนม', 'สุกร', 'ไก่ไข่', 'ไก่เนื้อ', 'ไก่พื้นเมือง', 'แพะเนื้อ', 'กระบือ'];
+            const sfTypes = ['Smart Farmer ต้นแบบ', 'Smart Farmer', 'Young Smart Farmer', 'กำลังพัฒนา'];
+            const evaluations = ['ผ่านดีมาก', 'ผ่านเกณฑ์', 'รอการประเมิน', 'ต้องปรับปรุง'];
+            const years = ['2565', '2566', '2567', '2568'];
+            const firstNames = ['สมชาย', 'สมหญิง', 'ประสิทธิ์', 'กัญญา', 'วิชัย', 'นภาพร', 'อำนาจ', 'สุดา', 'บุญมี', 'จิราภรณ์', 'อนุชา', 'วาสนา', 'ธีรศักดิ์', 'พรทิพย์'];
+            const lastNames = ['ใจดี', 'รักสัตว์', 'มั่งมี', 'ศรีสุข', 'เจริญพร', 'คำมา', 'อินต๊ะ', 'บุญเรือง', 'แสนดี', 'สุวรรณ', 'วงศ์ษา', 'ไชยชนะ'];
+
+            const data = [];
+            const provinceKeys = Object.keys(provinces);
+            for (let i = 1; i <= 240; i++) {
+                const prov = provinceKeys[Math.floor(Math.random() * provinceKeys.length)];
+                const dists = provinces[prov];
+                const dist = dists[Math.floor(Math.random() * dists.length)];
+                const name = `นาย/นาง${firstNames[i % firstNames.length]} ${lastNames[(i * 3) % lastNames.length]}`;
+                const animal = animals[Math.floor(Math.pow(Math.random(), 1.3) * animals.length)];
+                const type = sfTypes[Math.floor(Math.random() * sfTypes.length)];
+                const evalStatus = Math.random() < 0.72 ? (Math.random() < 0.4 ? 'ผ่านดีมาก' : 'ผ่านเกณฑ์') : (Math.random() < 0.7 ? 'รอการประเมิน' : 'ต้องปรับปรุง');
+                const year = years[Math.floor(Math.random() * years.length)];
+
+                data.push({
+                    province: prov,
+                    district: dist,
+                    name: name,
+                    animal: animal,
+                    type: type,
+                    evaluation: evalStatus,
+                    year: year
+                });
+            }
+            return data;
+        }
+
+        // Global State
+        let rawData = generateDemoData();
+        let filteredData = [...rawData];
+        let currentPage = 1;
+        let pageSize = 10;
+
+        // Chart Instances
+        let provinceChart, typeChart, animalChart, evaluationChart, yearChart;
+
+        // DOM Elements
+        const filterProvince = document.getElementById('filterProvince');
+        const filterAnimal = document.getElementById('filterAnimal');
+        const filterType = document.getElementById('filterType');
+        const filterEvaluation = document.getElementById('filterEvaluation');
+        const filterYear = document.getElementById('filterYear');
+        const searchInput = document.getElementById('searchInput');
+        const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+        const csvFileInput = document.getElementById('csvFileInput');
+        const syncGoogleSheetBtn = document.getElementById('syncGoogleSheetBtn');
+        const dataSourceBadge = document.getElementById('dataSourceBadge');
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const pageSizeSelect = document.getElementById('pageSizeSelect');
+        const prevPageBtn = document.getElementById('prevPageBtn');
+        const nextPageBtn = document.getElementById('nextPageBtn');
+
+        // Google Sheet CSV Export URL (from your link)
+        const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1TaawwPFPgClgkKZsEQK2dFgn-fGBATEgsDLO1VwJVwE/export?format=csv&gid=200801881';
+
+        // Shared Function to Parse & Map CSV Rows into Dashboard Data
+        function processParsedRows(rows, sourceLabel, badgeColorClass = 'text-emerald-600') {
+            if (!rows || rows.length === 0) return false;
+            const keys = Object.keys(rows[0]);
+
+            const kProv = findColumnKey(keys, ['จังหวัด', 'province']);
+            const kDist = findColumnKey(keys, ['อำเภอ', 'district']);
+            const kName = findColumnKey(keys, ['ชื่อ', 'เกษตรกร', 'name']);
+            const kAnimal = findColumnKey(keys, ['ชนิดสัตว์', 'กิจกรรม', 'animal']);
+            const kType = findColumnKey(keys, ['ประเภท', 'smart', 'type']);
+            const kEval = findColumnKey(keys, ['ประเมิน', 'ผล', 'eval', 'status']);
+            const kYear = findColumnKey(keys, ['ปี', 'year']);
+
+            rawData = rows.map((row, idx) => ({
+                province: (kProv && row[kProv]) ? String(row[kProv]).trim() : 'ไม่ระบุจังหวัด',
+                district: (kDist && row[kDist]) ? String(row[kDist]).trim() : '-',
+                name: (kName && row[kName]) ? String(row[kName]).trim() : `รายการที่ ${idx + 1}`,
+                animal: (kAnimal && row[kAnimal]) ? String(row[kAnimal]).trim() : 'ไม่ระบุ',
+                type: (kType && row[kType]) ? String(row[kType]).trim() : 'ไม่ระบุ',
+                evaluation: (kEval && row[kEval]) ? String(row[kEval]).trim() : 'ไม่ระบุ',
+                year: (kYear && row[kYear]) ? String(row[kYear]).trim() : 'ไม่ระบุ'
+            }));
+
+            const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+            dataSourceBadge.innerHTML = `${sourceLabel}: <span class="font-semibold ${badgeColorClass}">${rawData.length.toLocaleString()} รายการ</span> (${timeStr} น.)`;
+            refreshFilterOptions();
+            applyFilters();
+            return true;
+        }
+
+        // Fetch Real-time Data from Google Sheet
+        async function fetchGoogleSheetData() {
+            const btnText = syncGoogleSheetBtn.querySelector('span');
+            const originalText = btnText.textContent;
+            btnText.textContent = 'กำลังดึงข้อมูล...';
+            syncGoogleSheetBtn.disabled = true;
+
+            try {
+                // Append timestamp to bypass cache for real-time updates
+                const response = await fetch(`${GOOGLE_SHEET_CSV_URL}&t=${Date.now()}`);
+                if (!response.ok) throw new Error('ไม่สามารถเข้าถึงไฟล์ได้');
+                const csvText = await response.text();
+
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        const ok = processParsedRows(results.data, 'Google Sheet', 'text-blue-600');
+                        if (!ok) {
+                            dataSourceBadge.innerHTML = `ไม่พบข้อมูลในชีต (แสดง <span class="font-semibold text-indigo-600">ข้อมูลจำลอง</span>)`;
+                        }
+                    }
+                });
+            } catch (err) {
+                console.warn('Google Sheet Sync Error:', err);
+                dataSourceBadge.innerHTML = `<span class="text-rose-500">ต้องเปิดแชร์เป็นสาธารณะ</span> (แสดงข้อมูลจำลอง)`;
+            } finally {
+                btnText.textContent = originalText;
+                syncGoogleSheetBtn.disabled = false;
+            }
+        }
+
+        syncGoogleSheetBtn.addEventListener('click', fetchGoogleSheetData);
+
+        // Helper: Populate Select Options
+        function populateSelect(selectEl, values, defaultLabel) {
+            const currentVal = selectEl.value;
+            selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>`;
+            [...new Set(values)].filter(Boolean).sort().forEach(val => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = val;
+                selectEl.appendChild(opt);
+            });
+            if ([...selectEl.options].some(o => o.value === currentVal)) {
+                selectEl.value = currentVal;
+            }
+        }
+
+        function refreshFilterOptions() {
+            populateSelect(filterProvince, rawData.map(d => d.province), 'ทั้งหมด (ทุกจังหวัด)');
+            populateSelect(filterAnimal, rawData.map(d => d.animal), 'ทั้งหมด (ทุกชนิดสัตว์)');
+            populateSelect(filterType, rawData.map(d => d.type), 'ทั้งหมด (ทุกประเภท)');
+            populateSelect(filterEvaluation, rawData.map(d => d.evaluation), 'ทั้งหมด (ทุกผลการประเมิน)');
+            populateSelect(filterYear, rawData.map(d => d.year), 'ทั้งหมด (ทุกปี)');
+        }
+
+        // Helper: Smart CSV Column Mapper (Handles Thai headers from CSV flexibly)
+        function findColumnKey(keys, keywords) {
+            return keys.find(k => keywords.some(kw => k.toLowerCase().includes(kw.toLowerCase()))) || null;
+        }
+
+        // Handle CSV Upload
+        csvFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    processParsedRows(results.data, `ไฟล์ ${file.name}`, 'text-emerald-600');
+                }
+            });
+        });
+
+        // Apply Filters
+        function applyFilters() {
+            const p = filterProvince.value;
+            const a = filterAnimal.value;
+            const t = filterType.value;
+            const ev = filterEvaluation.value;
+            const y = filterYear.value;
+            const q = searchInput.value.trim().toLowerCase();
+
+            filteredData = rawData.filter(d => {
+                if (p !== 'ALL' && d.province !== p) return false;
+                if (a !== 'ALL' && d.animal !== a) return false;
+                if (t !== 'ALL' && d.type !== t) return false;
+                if (ev !== 'ALL' && d.evaluation !== ev) return false;
+                if (y !== 'ALL' && d.year !== y) return false;
+                if (q) {
+                    const combined = `${d.province} ${d.district} ${d.name} ${d.animal} ${d.type} ${d.evaluation} ${d.year}`.toLowerCase();
+                    if (!combined.includes(q)) return false;
+                }
+                return true;
+            });
+
+            currentPage = 1;
+            updateDashboard();
+        }
+
+        // Count Frequency Helper
+        function countBy(arr, key) {
+            return arr.reduce((acc, item) => {
+                const val = item[key] || 'ไม่ระบุ';
+                acc[val] = (acc[val] || 0) + 1;
+                return acc;
+            }, {});
+        }
+
+        // Update KPIs, Charts & Table
+        function updateDashboard() {
+            // Update Sidebar Count
+            document.getElementById('sidebarRowCount').textContent = filteredData.length.toLocaleString();
+
+            // KPI 1: Total
+            document.getElementById('kpiTotal').textContent = filteredData.length.toLocaleString();
+
+            // KPI 2: Provinces
+            const provCounts = countBy(filteredData, 'province');
+            document.getElementById('kpiProvinces').textContent = Object.keys(provCounts).length.toLocaleString();
+
+            // KPI 3: Pass Rate
+            const passCount = filteredData.filter(d => String(d.evaluation).includes('ผ่าน')).length;
+            const passRate = filteredData.length > 0 ? Math.round((passCount / filteredData.length) * 100) : 0;
+            document.getElementById('kpiPassRate').textContent = `${passRate}%`;
+            document.getElementById('kpiPassCount').textContent = `ผ่าน ${passCount.toLocaleString()} ราย`;
+
+            // KPI 4: Top Animal
+            const animalCounts = countBy(filteredData, 'animal');
+            const sortedAnimals = Object.entries(animalCounts).sort((a, b) => b[1] - a[1]);
+            if (sortedAnimals.length > 0) {
+                document.getElementById('kpiTopAnimal').textContent = sortedAnimals[0][0];
+                document.getElementById('kpiTopAnimalCount').textContent = `จำนวน ${sortedAnimals[0][1].toLocaleString()} ราย`;
+            } else {
+                document.getElementById('kpiTopAnimal').textContent = '-';
+                document.getElementById('kpiTopAnimalCount').textContent = 'จำนวน 0 ราย';
+            }
+
+            // Update Charts
+            renderCharts(provCounts, countBy(filteredData, 'type'), animalCounts, countBy(filteredData, 'evaluation'), countBy(filteredData, 'year'));
+
+            // Update Table
+            renderTable();
+        }
+
+        function renderCharts(provCounts, typeCounts, animalCounts, evalCounts, yearCounts) {
+            Chart.defaults.font.family = "'Sarabun', sans-serif";
+
+            // 1. Province Bar Chart
+            const sortedProvs = Object.entries(provCounts).sort((a, b) => b[1] - a[1]);
+            if (provinceChart) provinceChart.destroy();
+            provinceChart = new Chart(document.getElementById('provinceChart'), {
+                type: 'bar',
+                data: {
+                    labels: sortedProvs.map(i => i[0]),
+                    datasets: [{
+                        label: 'จำนวนเกษตรกร',
+                        data: sortedProvs.map(i => i[1]),
+                        backgroundColor: PALETTE.slice(0, sortedProvs.length),
+                        borderRadius: 8,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Smart Farmer Type Doughnut Chart
+            const typeEntries = Object.entries(typeCounts);
+            if (typeChart) typeChart.destroy();
+            typeChart = new Chart(document.getElementById('typeChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: typeEntries.map(i => i[0]),
+                    datasets: [{
+                        data: typeEntries.map(i => i[1]),
+                        backgroundColor: ['#f59e0b', '#6366f1', '#10b981', '#ec4899', '#06b6d4'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 3. Animal Activity Horizontal Bar Chart
+            const sortedAnimals = Object.entries(animalCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+            if (animalChart) animalChart.destroy();
+            animalChart = new Chart(document.getElementById('animalChart'), {
+                type: 'bar',
+                data: {
+                    labels: sortedAnimals.map(i => i[0]),
+                    datasets: [{
+                        label: 'จำนวน',
+                        data: sortedAnimals.map(i => i[1]),
+                        backgroundColor: '#10b981',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 4. Evaluation Polar Area Chart
+            const evalEntries = Object.entries(evalCounts);
+            if (evaluationChart) evaluationChart.destroy();
+            evaluationChart = new Chart(document.getElementById('evaluationChart'), {
+                type: 'polarArea',
+                data: {
+                    labels: evalEntries.map(i => i[0]),
+                    datasets: [{
+                        data: evalEntries.map(i => i[1]),
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.75)',
+                            'rgba(99, 102, 241, 0.75)',
+                            'rgba(245, 158, 11, 0.75)',
+                            'rgba(236, 72, 153, 0.75)',
+                            'rgba(6, 182, 212, 0.75)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10, font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 5. Year Trend Area Chart
+            const sortedYears = Object.entries(yearCounts).sort((a, b) => a[0].localeCompare(b[0]));
+            if (yearChart) yearChart.destroy();
+            yearChart = new Chart(document.getElementById('yearChart'), {
+                type: 'line',
+                data: {
+                    labels: sortedYears.map(i => i[0]),
+                    datasets: [{
+                        label: 'จำนวนขึ้นทะเบียน',
+                        data: sortedYears.map(i => i[1]),
+                        borderColor: '#06b6d4',
+                        backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#0891b2',
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // Badge Color for Evaluation
+        function getEvalBadge(val) {
+            const s = String(val);
+            if (s.includes('ดีมาก')) return 'bg-emerald-100 text-emerald-700';
+            if (s.includes('ผ่าน')) return 'bg-indigo-100 text-indigo-700';
+            if (s.includes('รอ')) return 'bg-amber-100 text-amber-700';
+            if (s.includes('ปรับปรุง') || s.includes('ไม่ผ่าน')) return 'bg-rose-100 text-rose-700';
+            return 'bg-slate-100 text-slate-600';
+        }
+
+        // Render Data Table
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const total = filteredData.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const pageData = filteredData.slice(startIdx, startIdx + pageSize);
+
+            if (pageData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">ไม่พบข้อมูลที่ตรงกับเงื่อนไขการกรอง</td></tr>`;
+            } else {
+                tbody.innerHTML = pageData.map((d, i) => `
+                    <tr class="hover:bg-indigo-50/40 transition">
+                        <td class="py-3 px-4 text-xs text-slate-400">${startIdx + i + 1}</td>
+                        <td class="py-3 px-4 font-medium text-slate-800">${d.province}</td>
+                        <td class="py-3 px-4 text-slate-600">${d.district}</td>
+                        <td class="py-3 px-4 text-slate-700">${d.name}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">${d.animal}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">${d.type}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium ${getEvalBadge(d.evaluation)}">${d.evaluation}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-medium text-slate-600">${d.year}</td>
+                    </tr>
+                `).join('');
+            }
+
+            const endIdx = Math.min(startIdx + pageSize, total);
+            document.getElementById('paginationInfo').textContent = `แสดง ${total === 0 ? 0 : startIdx + 1} ถึง ${endIdx} จาก ${total.toLocaleString()} รายการ`;
+            document.getElementById('pageIndicator').textContent = `${currentPage} / ${totalPages}`;
+            prevPageBtn.disabled = currentPage <= 1;
+            nextPageBtn.disabled = currentPage >= totalPages;
+        }
+
+        // Export Filtered CSV
+        exportCsvBtn.addEventListener('click', () => {
+            if (filteredData.length === 0) return;
+            const csv = Papa.unparse(filteredData);
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'filtered_smart_farmer_region5.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        // Event Listeners for Filters
+        [filterProvince, filterAnimal, filterType, filterEvaluation, filterYear].forEach(el => {
+            el.addEventListener('change', applyFilters);
+        });
+        searchInput.addEventListener('input', applyFilters);
+
+        resetFiltersBtn.addEventListener('click', () => {
+            filterProvince.value = 'ALL';
+            filterAnimal.value = 'ALL';
+            filterType.value = 'ALL';
+            filterEvaluation.value = 'ALL';
+            filterYear.value = 'ALL';
+            searchInput.value = '';
+            applyFilters();
+        });
+
+        pageSizeSelect.addEventListener('change', (e) => {
+            pageSize = parseInt(e.target.value, 10);
+            currentPage = 1;
+            renderTable();
+        });
+
+        prevPageBtn.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        });
+
+        nextPageBtn.addEventListener('click', () => {
+            const totalPages = Math.ceil(filteredData.length / pageSize);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTable();
+            }
+        });
+
+        // Mobile Sidebar Toggle
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+        const openSidebar = () => {
+            sidebar.classList.remove('-translate-x-full');
+            sidebarOverlay.classList.remove('hidden');
+        };
+        const closeSidebar = () => {
+            sidebar.classList.add('-translate-x-full');
+            sidebarOverlay.classList.add('hidden');
+        };
+        document.getElementById('mobileMenuBtn').addEventListener('click', openSidebar);
+        document.getElementById('closeSidebarBtn').addEventListener('click', closeSidebar);
+        sidebarOverlay.addEventListener('click', closeSidebar);
+
+        // Initial Load
+        refreshFilterOptions();
+        applyFilters();
+        // Auto-sync from Google Sheet on page load
+        fetchGoogleSheetData();
+    </script>
+</body>
+</html>
