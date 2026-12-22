@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
   <style>
     :root {
       --bg: #f3f6fb;
@@ -434,6 +435,25 @@
     let filteredRows = [];
     let currentPage = 1;
     const charts = {};
+    if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+      Chart.register(ChartDataLabels);
+    }
+
+    function baseDataLabels(options = {}) {
+      return {
+        datalabels: Object.assign({
+          display: function(ctx) {
+            const v = ctx.dataset.data[ctx.dataIndex];
+            return typeof v === 'number' && v > 0;
+          },
+          color: '#0f172a',
+          font: { family: 'Prompt', weight: '600', size: 11.5 },
+          formatter: function(value) {
+            return Number(value || 0).toLocaleString();
+          }
+        }, options)
+      };
+    }
 
     function isAppsScriptEnv() {
       return typeof google !== 'undefined' && google.script && typeof google.script.run === 'object';
@@ -691,7 +711,12 @@
             borderRadius: 8
           }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 24 } },
+          plugins: Object.assign({ legend: { display: false } }, baseDataLabels({ anchor: 'end', align: 'top', offset: 2 }))
+        }
       });
 
       const typeEntries = countBy(filteredRows, r => r.type);
@@ -704,7 +729,19 @@
             backgroundColor: typeEntries.map((_, i) => PALETTE[i % PALETTE.length])
           }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: Object.assign(
+            { legend: { position: 'right' } },
+            baseDataLabels({
+              color: '#ffffff',
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+              borderRadius: 6,
+              padding: { top: 2, bottom: 2, left: 6, right: 6 }
+            })
+          )
+        }
       });
 
       const actEntries = countBy(filteredRows, r => r.activity, 10);
@@ -723,7 +760,8 @@
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
+          layout: { padding: { right: 44 } },
+          plugins: Object.assign({ legend: { display: false } }, baseDataLabels({ anchor: 'end', align: 'right', offset: 4 }))
         }
       });
 
@@ -737,7 +775,16 @@
             backgroundColor: evalEntries.map((_, i) => PALETTE[i % PALETTE.length] + 'CC')
           }]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: baseDataLabels({
+            color: '#0f172a',
+            backgroundColor: 'rgba(255, 255, 255, 0.88)',
+            borderRadius: 6,
+            padding: { top: 2, bottom: 2, left: 6, right: 6 }
+          })
+        }
       });
 
       const yearEntries = countBy(filteredRows, r => r.year).sort((a, b) => a[0].localeCompare(b[0]));
@@ -754,7 +801,19 @@
             tension: 0.35
           }]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 24, right: 16 } },
+          plugins: baseDataLabels({
+            anchor: 'end',
+            align: 'top',
+            offset: 4,
+            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+            borderRadius: 5,
+            padding: { top: 2, bottom: 2, left: 5, right: 5 }
+          })
+        }
       });
     }
 
