@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Smart Farmer เขต 5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0284c7;
+      --accent: #f97316;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Prompt', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #0f172a 0%, #172554 100%);
+      color: #fff;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f97316, #0284c7);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand h1 { font-size: 15px; margin: 0; font-weight: 600; }
+    .brand p { font-size: 11px; margin: 2px 0 0; color: #cbd5e1; }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .filter-group label {
+      font-size: 12px;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+    .filter-group select,
+    .filter-group input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .filter-group select:focus,
+    .filter-group input:focus {
+      border-color: #38bdf8;
+    }
+
+    .sidebar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    button, .file-label {
+      font-family: inherit;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:hover, .file-label:hover { opacity: 0.94; transform: translateY(-1px); }
+    .btn-sync {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #fff;
+    }
+    .btn-reset { background: rgba(255,255,255,0.14); color: #fff; }
+    .btn-export { background: linear-gradient(135deg, #f97316, #fb923c); color: #fff; }
+    .file-label {
+      grid-column: span 2;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px dashed rgba(110, 231, 183, 0.65);
+      color: #d1fae5;
+      display: block;
+    }
+
+    .status-box {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    /* Main */
+    .main {
+      flex: 1;
+      padding: 22px 24px 40px;
+      min-width: 0;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .topbar h2 { margin: 0; font-size: 21px; font-weight: 700; }
+    .topbar .sub { font-size: 13px; color: var(--muted); }
+    .mobile-toggle {
+      display: none;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* 3 KPI Cards (ไม่มีการ์ดอัตราผ่านการประเมิน) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      background: var(--kpi-color, var(--primary));
+    }
+    .kpi-label { font-size: 12.5px; color: var(--muted); }
+    .kpi-value { font-size: 28px; font-weight: 700; margin: 6px 0 4px; }
+    .kpi-note { font-size: 12px; color: var(--muted); }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      min-width: 0;
+    }
+    .card-full { grid-column: span 2; }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+    .chart-wrap { position: relative; height: 290px; }
+
+    /* Table */
+    .table-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #334155;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover td { background: #f1f5f9; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .b-pass { background: #dcfce7; color: #166534; }
+    .b-warn { background: #fef3c7; color: #92400e; }
+    .b-bad  { background: #fee2e2; color: #991b1b; }
+    .b-info { background: #e0f2fe; color: #075985; }
+
+    .pagination {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+    .pagination button {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 6px 12px;
+    }
+    .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .card-full { grid-column: span 1; }
+    }
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      .sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        display: none;
+      }
+      .sidebar.open { display: flex; }
+      .mobile-toggle { display: inline-flex; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-badge">SF5</div>
+      <div>
+        <h1>Smart Farmer เขต 5</h1>
+        <p>ปศุสัตว์เขต 5 • Interactive Dashboard</p>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <label for="fProvince">จังหวัด</label>
+      <select id="fProvince"><option value="">ทั้งหมด</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label for="fActivity">รายละเอียดกิจกรรมชนิดสัตว์</label>
+      <select id="fActivity"><option value="">ทั้งหมด</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label for="fType">ประเภท Smart Farmer</label>
+      <select id="fType"><option value="">ทั้งหมด</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label for="fEval">การประเมิน</label>
+      <select id="fEval"><option value="">ทั้งหมด</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label for="fYear">ปี</label>
+      <select id="fYear"><option value="">ทั้งหมด</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label for="fSearch">ค้นหาด่วน</label>
+      <input id="fSearch" type="text" placeholder="ชื่อเกษตรกร, อำเภอ, กิจกรรม..." />
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="btn-sync" id="btnSync" onclick="loadData()">ซิงก์ข้อมูลล่าสุด</button>
+      <button class="btn-reset" onclick="resetFilters()">ล้างตัวกรอง</button>
+      <button class="btn-export" onclick="exportFilteredCsv()">ส่งออก CSV</button>
+      <label class="file-label" for="csvFileInput">นำเข้า CSV (สำรอง)</label>
+      <input id="csvFileInput" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleCsvUpload(event)" />
+    </div>
+
+    <div class="status-box" id="statusBox">กำลังตรวจสอบโหมดการเชื่อมต่อ...</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2>Dashboard ข้อมูล Smart Farmer พื้นที่ปศุสัตว์เขต 5</h2>
+        <div class="sub" id="sheetMeta">แหล่งข้อมูล: Google Sheet (gid=200801881)</div>
+      </div>
+      <button class="mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+        ตัวกรอง
+      </button>
+    </div>
+
+    <!-- 3 KPI Cards (ไม่มีการ์ดอัตราผ่านการประเมิน) -->
+    <section class="kpi-grid">
+      <div class="kpi-card" style="--kpi-color:#0284c7;">
+        <div class="kpi-label">จำนวนเกษตรกรที่พบ</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-note">ตามเงื่อนไขตัวกรองปัจจุบัน</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f97316;">
+        <div class="kpi-label">จังหวัดที่ครอบคลุม</div>
+        <div class="kpi-value" id="kpiProvinces">0</div>
+        <div class="kpi-note">ในพื้นที่ปศุสัตว์เขต 5</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#10b981;">
+        <div class="kpi-label">กิจกรรมชนิดสัตว์ยอดนิยม</div>
+        <div class="kpi-value" id="kpiTopActivity" style="font-size:20px; line-height:1.35;">-</div>
+        <div class="kpi-note" id="kpiTopActivityCount">0 ราย</div>
+      </div>
+    </section>
+
+    <!-- Charts & Diagrams -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-title">จำนวน Smart Farmer แยกตามจังหวัด</div>
+        <div class="chart-wrap"><canvas id="chartProvince"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">สัดส่วนประเภท Smart Farmer</div>
+        <div class="chart-wrap"><canvas id="chartType"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">รายละเอียดกิจกรรมชนิดสัตว์ (Top 10)</div>
+        <div class="chart-wrap"><canvas id="chartActivity"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">ไดอะแกรมผลการประเมิน (Polar Area)</div>
+        <div class="chart-wrap"><canvas id="chartEval"></canvas></div>
+      </div>
+      <div class="card card-full">
+        <div class="card-title">แนวโน้มข้อมูลรายปี</div>
+        <div class="chart-wrap"><canvas id="chartYear"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="card">
+      <div class="table-controls">
+        <div>
+          แสดง
+          <select id="pageSize" onchange="currentPage = 1; renderTable();" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+          </select>
+          รายการต่อหน้า
+        </div>
+        <div id="tableSummary">0 รายการ</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button id="btnPrev" onclick="changePage(-1)">ก่อนหน้า</button>
+        <span id="pageInfo">หน้า 1 / 1</span>
+        <button id="btnNext" onclick="changePage(1)">ถัดไป</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SHEET_ID = '1TaawwPFPgClgkKZsEQK2dFgn-fGBATEgsDLO1VwJVwE';
+    const TARGET_GID = '200801881';
+    const CSV_EXPORT_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${TARGET_GID}`;
+
+    const PALETTE = [
+      '#0284c7', '#f97316', '#10b981', '#8b5cf6', '#eab308',
+      '#ec4899', '#14b8a6', '#6366f1', '#ef4444', '#84cc16'
+    ];
+
+    let rawHeaders = [];
+    let rawRows = [];
+    let filteredRows = [];
+    let currentPage = 1;
+    const charts = {};
+    if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+      Chart.register(ChartDataLabels);
+    }
+
+    function baseDataLabels(options = {}) {
+      return {
+        datalabels: Object.assign({
+          display: function(ctx) {
+            const v = ctx.dataset.data[ctx.dataIndex];
+            return typeof v === 'number' && v > 0;
+          },
+          color: '#0f172a',
+          font: { family: 'Prompt', weight: '600', size: 11.5 },
+          formatter: function(value) {
+            return Number(value || 0).toLocaleString();
+          }
+        }, options)
+      };
+    }
+
+    function isAppsScriptEnv() {
+      return typeof google !== 'undefined' && google.script && typeof google.script.run === 'object';
+    }
+
+    function pickField(row, candidates) {
+      const keys = Object.keys(row);
+      for (const cand of candidates) {
+        const exact = keys.find(k => k.trim() === cand);
+        if (exact) return String(row[exact] ?? '').trim();
+      }
+      for (const cand of candidates) {
+        const partial = keys.find(k => k.replace(/\s+/g, '').includes(cand.replace(/\s+/g, '')));
+        if (partial) return String(row[partial] ?? '').trim();
+      }
+      return '';
+    }
+
+    function normalizeRow(row) {
+      return {
+        _raw: row,
+        province: pickField(row, ['จังหวัด', 'Province']),
+        activity: pickField(row, ['รายละเอียดกิจกรรมชนิดสัตว์', 'กิจกรรมชนิดสัตว์', 'ชนิดสัตว์', 'กิจกรรม']),
+        type: pickField(row, ['ประเภท Smart Farmer', 'ประเภทSF', 'ประเภท', 'Smart Farmer']),
+        evaluation: pickField(row, ['การประเมิน', 'ผลการประเมิน', 'สถานะการประเมิน', 'ประเมิน']),
+        year: pickField(row, ['ปี', 'ปีงบประมาณ', 'พ.ศ.', 'Year'])
+      };
+    }
+
+    function parseCsv(text) {
+      const clean = text.replace(/^\uFEFF/, '');
+      const matrix = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        const next = clean[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(cell);
+            cell = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(cell);
+            matrix.push(row);
+            row = [];
+            cell = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(cell);
+            matrix.push(row);
+            row = [];
+            cell = '';
+          } else {
+            cell += ch;
+          }
+        }
+      }
+      if (cell.length || row.length) {
+        row.push(cell);
+        matrix.push(row);
+      }
+
+      const nonEmpty = matrix.filter(r => r.some(c => String(c).trim() !== ''));
+      if (nonEmpty.length < 2) return { sheetName: `gid=${TARGET_GID}`, headers: [], rows: [] };
+
+      const headers = nonEmpty[0].map(h => String(h).trim());
+      const rows = nonEmpty.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h || ('col_' + idx)] = r[idx] !== undefined ? r[idx] : '';
+        });
+        return obj;
+      });
+
+      return { sheetName: `gid=${TARGET_GID}`, headers, rows };
+    }
+
+    function applyDataset(result, sourceLabel) {
+      rawHeaders = result.headers || [];
+      rawRows = (result.rows || []).map(normalizeRow);
+      document.getElementById('sheetMeta').textContent =
+        `${sourceLabel} • ชีต: ${result.sheetName || '-'} • ${rawRows.length.toLocaleString()} แถว`;
+      document.getElementById('statusBox').textContent =
+        `โหลดสำเร็จ (${sourceLabel}) — ${rawRows.length.toLocaleString()} แถว`;
+      populateFilterOptions();
+      applyFilters();
+    }
+
+    function loadFromAppsScript() {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          .getSheetDataByGid();
+      });
+    }
+
+    async function loadFromCsvExport() {
+      const res = await fetch(CSV_EXPORT_URL, { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} (ชีตอาจยังไม่เปิดแชร์สาธารณะสำหรับ GitHub Pages)`);
+      }
+      const text = await res.text();
+      if (text.trim().startsWith('<!DOCTYPE html') || text.includes('<html')) {
+        throw new Error('ได้รับหน้าล็อกอินแทน CSV — กรุณาเปิดแชร์ชีตเป็น "ทุกคนที่มีลิงก์ดูได้"');
+      }
+      return parseCsv(text);
+    }
+
+    async function loadData() {
+      const statusBox = document.getElementById('statusBox');
+      statusBox.textContent = 'กำลังดึงข้อมูลล่าสุด...';
+
+      if (isAppsScriptEnv()) {
+        try {
+          const result = await loadFromAppsScript();
+          applyDataset(result, 'Apps Script');
+          return;
+        } catch (err) {
+          statusBox.textContent = 'Apps Script ดึงข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : err);
+          return;
+        }
+      }
+
+      try {
+        const result = await loadFromCsvExport();
+        applyDataset(result, 'GitHub Pages / CSV');
+      } catch (err) {
+        statusBox.textContent =
+          'ดึงข้อมูลบน GitHub Pages ไม่สำเร็จ: ' +
+          (err && err.message ? err.message : err) +
+          ' — สามารถกด "นำเข้า CSV (สำรอง)" เพื่อดูข้อมูลชั่วคราวได้';
+      }
+    }
+
+    function handleCsvUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const parsed = parseCsv(String(e.target.result || ''));
+        applyDataset(parsed, `ไฟล์: ${file.name}`);
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function fillSelect(id, values, sortDescYear = false) {
+      const el = document.getElementById(id);
+      const prev = el.value;
+      const unique = [...new Set(values.filter(Boolean))];
+      unique.sort((a, b) => sortDescYear ? b.localeCompare(a, 'th', { numeric: true }) : a.localeCompare(b, 'th'));
+      el.innerHTML = '<option value="">ทั้งหมด</option>' +
+        unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      if (unique.includes(prev)) el.value = prev;
+    }
+
+    function populateFilterOptions() {
+      fillSelect('fProvince', rawRows.map(r => r.province));
+      fillSelect('fActivity', rawRows.map(r => r.activity));
+      fillSelect('fType', rawRows.map(r => r.type));
+      fillSelect('fEval', rawRows.map(r => r.evaluation));
+      fillSelect('fYear', rawRows.map(r => r.year), true);
+    }
+
+    function resetFilters() {
+      ['fProvince', 'fActivity', 'fType', 'fEval', 'fYear'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('fSearch').value = '';
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const p = document.getElementById('fProvince').value;
+      const a = document.getElementById('fActivity').value;
+      const t = document.getElementById('fType').value;
+      const e = document.getElementById('fEval').value;
+      const y = document.getElementById('fYear').value;
+      const q = document.getElementById('fSearch').value.trim().toLowerCase();
+
+      filteredRows = rawRows.filter(r => {
+        if (p && r.province !== p) return false;
+        if (a && r.activity !== a) return false;
+        if (t && r.type !== t) return false;
+        if (e && r.evaluation !== e) return false;
+        if (y && r.year !== y) return false;
+        if (q) {
+          const hay = Object.values(r._raw).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      updateKPIs();
+      updateCharts();
+      renderTable();
+    }
+
+    function countBy(rows, selector, limit = null) {
+      const map = new Map();
+      rows.forEach(r => {
+        const key = selector(r) || 'ไม่ระบุ';
+        map.set(key, (map.get(key) || 0) + 1);
+      });
+      const arr = [...map.entries()].sort((a, b) => b[1] - a[1]);
+      return limit ? arr.slice(0, limit) : arr;
+    }
+
+    function updateKPIs() {
+      document.getElementById('kpiTotal').textContent = filteredRows.length.toLocaleString();
+      const provCount = new Set(filteredRows.map(r => r.province).filter(Boolean)).size;
+      document.getElementById('kpiProvinces').textContent = provCount.toLocaleString();
+
+      const topAct = countBy(filteredRows, r => r.activity, 1)[0];
+      if (topAct && filteredRows.length) {
+        document.getElementById('kpiTopActivity').textContent = topAct[0];
+        document.getElementById('kpiTopActivityCount').textContent = `${topAct[1].toLocaleString()} ราย`;
+      } else {
+        document.getElementById('kpiTopActivity').textContent = '-';
+        document.getElementById('kpiTopActivityCount').textContent = '0 ราย';
+      }
+    }
+
+    function upsertChart(key, canvasId, config) {
+      if (charts[key]) charts[key].destroy();
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      charts[key] = new Chart(ctx, config);
+    }
+
+    function updateCharts() {
+      const provEntries = countBy(filteredRows, r => r.province);
+      upsertChart('province', 'chartProvince', {
+        type: 'bar',
+        data: {
+          labels: provEntries.map(x => x[0]),
+          datasets: [{
+            label: 'จำนวนราย',
+            data: provEntries.map(x => x[1]),
+            backgroundColor: provEntries.map((_, i) => PALETTE[i % PALETTE.length]),
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 24 } },
+          plugins: Object.assign({ legend: { display: false } }, baseDataLabels({ anchor: 'end', align: 'top', offset: 2 }))
+        }
+      });
+
+      const typeEntries = countBy(filteredRows, r => r.type);
+      upsertChart('type', 'chartType', {
+        type: 'doughnut',
+        data: {
+          labels: typeEntries.map(x => x[0]),
+          datasets: [{
+            data: typeEntries.map(x => x[1]),
+            backgroundColor: typeEntries.map((_, i) => PALETTE[i % PALETTE.length])
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: Object.assign(
+            { legend: { position: 'right' } },
+            baseDataLabels({
+              color: '#ffffff',
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+              borderRadius: 6,
+              padding: { top: 2, bottom: 2, left: 6, right: 6 }
+            })
+          )
+        }
+      });
+
+      const actEntries = countBy(filteredRows, r => r.activity, 10);
+      upsertChart('activity', 'chartActivity', {
+        type: 'bar',
+        data: {
+          labels: actEntries.map(x => x[0]),
+          datasets: [{
+            label: 'จำนวนราย',
+            data: actEntries.map(x => x[1]),
+            backgroundColor: '#0ea5e9',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 44 } },
+          plugins: Object.assign({ legend: { display: false } }, baseDataLabels({ anchor: 'end', align: 'right', offset: 4 }))
+        }
+      });
+
+      const evalEntries = countBy(filteredRows, r => r.evaluation);
+      upsertChart('eval', 'chartEval', {
+        type: 'polarArea',
+        data: {
+          labels: evalEntries.map(x => x[0]),
+          datasets: [{
+            data: evalEntries.map(x => x[1]),
+            backgroundColor: evalEntries.map((_, i) => PALETTE[i % PALETTE.length] + 'CC')
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: baseDataLabels({
+            color: '#0f172a',
+            backgroundColor: 'rgba(255, 255, 255, 0.88)',
+            borderRadius: 6,
+            padding: { top: 2, bottom: 2, left: 6, right: 6 }
+          })
+        }
+      });
+
+      const yearEntries = countBy(filteredRows, r => r.year).sort((a, b) => a[0].localeCompare(b[0]));
+      upsertChart('year', 'chartYear', {
+        type: 'line',
+        data: {
+          labels: yearEntries.map(x => x[0]),
+          datasets: [{
+            label: 'จำนวนราย',
+            data: yearEntries.map(x => x[1]),
+            borderColor: '#f97316',
+            backgroundColor: 'rgba(249, 115, 22, 0.18)',
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 24, right: 16 } },
+          plugins: baseDataLabels({
+            anchor: 'end',
+            align: 'top',
+            offset: 4,
+            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+            borderRadius: 5,
+            padding: { top: 2, bottom: 2, left: 5, right: 5 }
+          })
+        }
+      });
+    }
+
+    function evalBadge(val) {
+      const s = String(val || '');
+      if (s.includes('ผ่าน')) return `<span class="badge b-pass">${escapeHtml(s)}</span>`;
+      if (s.includes('รอ') || s.includes('ปรับปรุง')) return `<span class="badge b-warn">${escapeHtml(s)}</span>`;
+      if (s.includes('ไม่ผ่าน')) return `<span class="badge b-bad">${escapeHtml(s)}</span>`;
+      return `<span class="badge b-info">${escapeHtml(s || '-')}</span>`;
+    }
+
+    function renderTable() {
+      const headers = rawHeaders.length ? rawHeaders : ['จังหวัด', 'รายละเอียดกิจกรรมชนิดสัตว์', 'ประเภท Smart Farmer', 'การประเมิน', 'ปี'];
+      document.getElementById('tableHead').innerHTML =
+        '<tr>' + headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
+
+      const pageSize = Number(document.getElementById('pageSize').value) || 25;
+      const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+      currentPage = Math.min(currentPage, totalPages);
+
+      const start = (currentPage - 1) * pageSize;
+      const slice = filteredRows.slice(start, start + pageSize);
+
+      document.getElementById('tableBody').innerHTML = slice.length
+        ? slice.map(r => '<tr>' + headers.map(h => {
+            const val = r._raw[h] ?? '';
+            if (h.includes('ประเมิน')) return `<td>${evalBadge(val)}</td>`;
+            return `<td>${escapeHtml(String(val))}</td>`;
+          }).join('') + '</tr>').join('')
+        : `<tr><td colspan="${headers.length}" style="text-align:center; color:#64748b;">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>`;
+
+      document.getElementById('tableSummary').textContent =
+        `แสดง ${slice.length} จาก ${filteredRows.length.toLocaleString()} รายการ`;
+      document.getElementById('pageInfo').textContent = `หน้า ${currentPage} / ${totalPages}`;
+      document.getElementById('btnPrev').disabled = currentPage <= 1;
+      document.getElementById('btnNext').disabled = currentPage >= totalPages;
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderTable();
+    }
+
+    function exportFilteredCsv() {
+      if (!filteredRows.length) return;
+      const headers = rawHeaders.length ? rawHeaders : Object.keys(filteredRows[0]._raw);
+      const csvLines = [
+        headers.map(csvEscape).join(','),
+        ...filteredRows.map(r => headers.map(h => csvEscape(r._raw[h] ?? '')).join(','))
+      ];
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'smart_farmer_region5_filtered.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(v) {
+      return `"${String(v).replace(/"/g, '""')}"`;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    ['fProvince', 'fActivity', 'fType', 'fEval', 'fYear'].forEach(id => {
+      document.getElementById(id).addEventListener('change', applyFilters);
+    });
+    document.getElementById('fSearch').addEventListener('input', applyFilters);
+
+    window.addEventListener('DOMContentLoaded', loadData);
+  </script>
+</body>
+</html>
