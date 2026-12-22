@@ -1,0 +1,39 @@
+name: Sync to Google Apps Script
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "apps-script/**"
+      - "index.html"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install clasp
+        run: npm install -g @google/clasp
+
+      - name: Write clasp credentials
+        run: |
+          echo "${{ secrets.CLASPRC_JSON }}" > ~/.clasprc.json
+
+      - name: Sync index.html into apps-script/Index.html
+        run: cp index.html apps-script/Index.html
+
+      - name: Push to Apps Script
+        working-directory: apps-script
+        run: clasp push --force
+
+      - name: Deploy new version to existing Web App
+        if: vars.APPS_SCRIPT_DEPLOYMENT_ID != ''
+        working-directory: apps-script
+        run: clasp deploy -i "${{ vars.APPS_SCRIPT_DEPLOYMENT_ID }}" -d "GitHub auto-sync ${{ github.sha }}"
